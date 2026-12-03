@@ -11,11 +11,11 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
-// Dark Mode (Default - OLED-friendly & battery-saving)
-val DarkBackground = Color(0xFF090B10)
-val DarkSurface = Color(0xFF131722)
-val DarkSurfaceElevated = Color(0xFF1B2030)
-val DarkOutline = Color(0xFF252C40)
+// Dark Mode (Default - Pure Pitch-Black AMOLED)
+val DarkBackground = Color(0xFF000000)
+val DarkSurface = Color(0xFF090B10)
+val DarkSurfaceElevated = Color(0xFF141822)
+val DarkOutline = Color(0xFF1E2332)
 val DarkTextPrimary = Color(0xFFF4F6FB)
 val DarkTextSecondary = Color(0xFF8A94AC)
 val DarkAccent = Color(0xFF6E8BFF)
