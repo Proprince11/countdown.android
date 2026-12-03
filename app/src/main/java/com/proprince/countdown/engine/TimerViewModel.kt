@@ -22,13 +22,29 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * Battery-safe countdown engine.
- * Uses SystemClock.elapsedRealtime() timestamps instead of waking the CPU every millisecond.
- * Schedules an exact AlarmManager broadcast for 00:00 so it works even when locked.
+ * Battery-safe countdown engine with persistent user preferences.
+ * Remembers last used duration, face, theme, and keep-screen-on setting.
  */
 class TimerViewModel(application: Application) : AndroidViewModel(application) {
 
-    private val _uiState = MutableStateFlow(TimerUiState())
+    private val prefs = application.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    private val savedDuration = prefs.getLong(KEY_DURATION, 5 * 60_000L).coerceIn(1_000L, 24 * 3600_000L)
+    private val savedFace = runCatching {
+        TimerFace.valueOf(prefs.getString(KEY_FACE, TimerFace.RING.name) ?: TimerFace.RING.name)
+    }.getOrDefault(TimerFace.RING)
+    private val savedDarkMode = prefs.getBoolean(KEY_DARK_MODE, true)
+    private val savedKeepScreenOn = prefs.getBoolean(KEY_KEEP_SCREEN_ON, false)
+
+    private val _uiState = MutableStateFlow(
+        TimerUiState(
+            totalMillis = savedDuration,
+            remainingMillis = savedDuration,
+            selectedFace = savedFace,
+            isDarkMode = savedDarkMode,
+            keepScreenOn = savedKeepScreenOn
+        )
+    )
     val uiState: StateFlow<TimerUiState> = _uiState.asStateFlow()
 
     private var endElapsedRealtime: Long = 0L
@@ -96,6 +112,7 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setDuration(durationMillis: Long) {
         val safeDuration = durationMillis.coerceIn(1_000L, 24 * 3600_000L)
+        prefs.edit().putLong(KEY_DURATION, safeDuration).apply()
         tickerJob?.cancel()
         cancelBackgroundAlarm()
         stopAlarmInternal()
@@ -110,6 +127,7 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun selectFace(face: TimerFace) {
+        prefs.edit().putString(KEY_FACE, face.name).apply()
         _uiState.update { it.copy(selectedFace = face) }
     }
 
@@ -120,11 +138,15 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun toggleTheme() {
-        _uiState.update { it.copy(isDarkMode = !it.isDarkMode) }
+        val next = !_uiState.value.isDarkMode
+        prefs.edit().putBoolean(KEY_DARK_MODE, next).apply()
+        _uiState.update { it.copy(isDarkMode = next) }
     }
 
     fun toggleKeepScreenOn() {
-        _uiState.update { it.copy(keepScreenOn = !it.keepScreenOn) }
+        val next = !_uiState.value.keepScreenOn
+        prefs.edit().putBoolean(KEY_KEEP_SCREEN_ON, next).apply()
+        _uiState.update { it.copy(keepScreenOn = next) }
     }
 
     fun stopAlarm() {
@@ -163,7 +185,6 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
                 } else {
                     _uiState.update { it.copy(remainingMillis = left) }
                 }
-                // 50ms cadence: smooth for analog/sky animations while gentle on battery
                 delay(50L)
             }
         }
@@ -208,5 +229,13 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
         super.onCleared()
         tickerJob?.cancel()
         TimerAlarmState.onAlarmChanged = null
+    }
+
+    companion object {
+        private const val PREFS_NAME = "countdown_prefs"
+        private const val KEY_DURATION = "last_duration_millis"
+        private const val KEY_FACE = "last_face"
+        private const val KEY_DARK_MODE = "is_dark_mode"
+        private const val KEY_KEEP_SCREEN_ON = "keep_screen_on"
     }
 }
