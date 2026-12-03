@@ -4,6 +4,8 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,6 +17,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -30,6 +33,8 @@ fun ProgressRingFace(
     remainingMillis: Long,
     progress: Float,
     isAlarmRinging: Boolean,
+    canEditTime: Boolean,
+    onTimeClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val animatedProgress by animateFloatAsState(
@@ -46,7 +51,14 @@ fun ProgressRingFace(
     }
 
     Box(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier
+            .fillMaxSize()
+            .clickable(
+                enabled = canEditTime,
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onTimeClick
+            ),
         contentAlignment = Alignment.Center
     ) {
         Canvas(modifier = Modifier.size(286.dp)) {
@@ -87,7 +99,11 @@ fun ProgressRingFace(
             Spacer(modifier = Modifier.height(6.dp))
             val pct = (animatedProgress * 100f).roundToInt()
             Text(
-                text = if (isAlarmRinging) "Complete" else "$pct% remaining",
+                text = when {
+                    isAlarmRinging -> "Complete"
+                    canEditTime -> "$pct% · Tap to change"
+                    else -> "$pct% remaining"
+                },
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

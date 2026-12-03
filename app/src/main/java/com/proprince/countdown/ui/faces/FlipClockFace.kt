@@ -9,6 +9,8 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -34,12 +37,21 @@ import com.proprince.countdown.model.formatTimeParts
 @Composable
 fun FlipClockFace(
     remainingMillis: Long,
+    canEditTime: Boolean,
+    onTimeClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val parts = formatTimeParts(remainingMillis)
 
     Column(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier
+            .fillMaxSize()
+            .clickable(
+                enabled = canEditTime,
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onTimeClick
+            ),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
@@ -54,6 +66,15 @@ fun FlipClockFace(
             FlipCard(value = "%02d".format(parts.minutes), label = "MIN")
             FlipColon()
             FlipCard(value = "%02d".format(parts.seconds), label = "SEC")
+        }
+
+        if (canEditTime) {
+            Spacer(modifier = Modifier.height(16.dp))
+            Text(
+                text = "Tap time to change",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }
@@ -94,7 +115,6 @@ private fun FlipCard(value: String, label: String) {
                 )
             }
 
-            // Subtle split-flap hinge line
             Box(
                 modifier = Modifier
                     .fillMaxWidth()

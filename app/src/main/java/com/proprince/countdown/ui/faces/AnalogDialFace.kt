@@ -1,6 +1,8 @@
 package com.proprince.countdown.ui.faces
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -10,6 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -24,6 +27,8 @@ import kotlin.math.sin
 fun AnalogDialFace(
     remainingMillis: Long,
     progress: Float,
+    canEditTime: Boolean,
+    onTimeClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val tickColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
@@ -32,7 +37,14 @@ fun AnalogDialFace(
     val centerColor = MaterialTheme.colorScheme.onBackground
 
     Column(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier
+            .fillMaxSize()
+            .clickable(
+                enabled = canEditTime,
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onTimeClick
+            ),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
@@ -40,7 +52,6 @@ fun AnalogDialFace(
             val center = Offset(size.width / 2f, size.height / 2f)
             val radius = size.minDimension / 2f - 8.dp.toPx()
 
-            // 60 precision watch ticks
             for (i in 0 until 60) {
                 val angleRad = (i * 6.0 - 90.0) * PI / 180.0
                 val isMajor = i % 5 == 0
@@ -62,7 +73,6 @@ fun AnalogDialFace(
                 )
             }
 
-            // Sweeping countdown hand
             val sweepAngleRad = ((progress * 360.0) - 90.0) * PI / 180.0
             val handEnd = Offset(
                 x = center.x + ((radius - 26.dp.toPx()) * cos(sweepAngleRad)).toFloat(),
@@ -89,5 +99,13 @@ fun AnalogDialFace(
             style = MaterialTheme.typography.headlineMedium,
             color = MaterialTheme.colorScheme.onBackground
         )
+        if (canEditTime) {
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = "Tap time to change",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 }
