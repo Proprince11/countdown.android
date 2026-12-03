@@ -1,14 +1,18 @@
 package com.proprince.countdown.ui
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -58,10 +62,12 @@ fun CountdownScreen(
 ) {
     val faces = TimerFace.entries
     var showTimePicker by remember { mutableStateOf(false) }
+    var controlsVisible by remember { mutableStateOf(true) }
     var dragAccumulator by remember { mutableFloatStateOf(0f) }
 
     val canEditTime = state.status == TimerStatus.IDLE || state.status == TimerStatus.PAUSED
     val isNightSky = state.selectedFace == TimerFace.NIGHT_SKY
+    val effectiveControlsVisible = controlsVisible || state.isAlarmRinging
 
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -70,6 +76,14 @@ fun CountdownScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null
+                ) {
+                    if (!state.isAlarmRinging) {
+                        controlsVisible = !controlsVisible
+                    }
+                }
                 .pointerInput(state.selectedFace) {
                     detectHorizontalDragGestures(
                         onDragStart = { dragAccumulator = 0f },
@@ -87,7 +101,7 @@ fun CountdownScreen(
                     )
                 }
         ) {
-            // Full-screen Night Sky background ONLY when Night Sky face is active (saves battery!)
+            // Full-screen Milky Way Night Sky ONLY when Night Sky face is active
             if (isNightSky) {
                 NightSkyBackground()
             }
@@ -100,54 +114,60 @@ fun CountdownScreen(
                     .padding(vertical = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // Top face selector pills (only 1 face runs at a time)
-                Row(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(
-                            if (isNightSky) Color.White.copy(alpha = 0.08f)
-                            else MaterialTheme.colorScheme.surface
-                        )
-                        .padding(4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                // Top face selector pills (auto-hide on empty-space tap)
+                AnimatedVisibility(
+                    visible = effectiveControlsVisible,
+                    enter = fadeIn(tween(180)) + slideInVertically { -it / 2 },
+                    exit = fadeOut(tween(180)) + slideOutVertically { -it / 2 }
                 ) {
-                    faces.forEach { face ->
-                        val selected = state.selectedFace == face
-                        val bg by animateColorAsState(
-                            targetValue = when {
-                                selected && isNightSky -> Color.White.copy(alpha = 0.16f)
-                                selected -> MaterialTheme.colorScheme.surfaceVariant
-                                else -> Color.Transparent
-                            },
-                            label = "face_tab_bg"
-                        )
-                        val textColor by animateColorAsState(
-                            targetValue = when {
-                                selected && isNightSky -> Color.White
-                                isNightSky -> Color.White.copy(alpha = 0.65f)
-                                selected -> MaterialTheme.colorScheme.onSurface
-                                else -> MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                            label = "face_tab_text"
-                        )
-
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(20.dp))
-                                .background(bg)
-                                .clickable { onSelectFace(face) }
-                                .padding(horizontal = 14.dp, vertical = 8.dp)
-                        ) {
-                            Text(
-                                text = face.label,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = textColor
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(24.dp))
+                            .background(
+                                if (isNightSky) Color.White.copy(alpha = 0.08f)
+                                else MaterialTheme.colorScheme.surface
                             )
+                            .padding(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        faces.forEach { face ->
+                            val selected = state.selectedFace == face
+                            val bg by animateColorAsState(
+                                targetValue = when {
+                                    selected && isNightSky -> Color.White.copy(alpha = 0.16f)
+                                    selected -> MaterialTheme.colorScheme.surfaceVariant
+                                    else -> Color.Transparent
+                                },
+                                label = "face_tab_bg"
+                            )
+                            val textColor by animateColorAsState(
+                                targetValue = when {
+                                    selected && isNightSky -> Color.White
+                                    isNightSky -> Color.White.copy(alpha = 0.65f)
+                                    selected -> MaterialTheme.colorScheme.onSurface
+                                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                label = "face_tab_text"
+                            )
+
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(20.dp))
+                                    .background(bg)
+                                    .clickable { onSelectFace(face) }
+                                    .padding(horizontal = 14.dp, vertical = 8.dp)
+                            ) {
+                                Text(
+                                    text = face.label,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = textColor
+                                )
+                            }
                         }
                     }
                 }
 
-                // Single active face (inactive faces are disposed immediately for 0% background cost)
+                // Single active face
                 AnimatedContent(
                     targetState = state.selectedFace,
                     transitionSpec = {
@@ -161,45 +181,52 @@ fun CountdownScreen(
                     when (activeFace) {
                         TimerFace.FLIP -> FlipClockFace(
                             remainingMillis = state.remainingMillis,
-                            canEditTime = canEditTime,
+                            canEditTime = canEditTime && effectiveControlsVisible,
                             onTimeClick = { showTimePicker = true }
                         )
                         TimerFace.RING -> ProgressRingFace(
                             remainingMillis = state.remainingMillis,
                             progress = state.progress,
                             isAlarmRinging = state.isAlarmRinging,
-                            canEditTime = canEditTime,
+                            canEditTime = canEditTime && effectiveControlsVisible,
                             onTimeClick = { showTimePicker = true }
                         )
                         TimerFace.ANALOG -> AnalogDialFace(
                             remainingMillis = state.remainingMillis,
                             progress = state.progress,
-                            canEditTime = canEditTime,
+                            canEditTime = canEditTime && effectiveControlsVisible,
                             onTimeClick = { showTimePicker = true }
                         )
                         TimerFace.NIGHT_SKY -> NightSkyFace(
                             remainingMillis = state.remainingMillis,
                             progress = state.progress,
-                            canEditTime = canEditTime,
+                            canEditTime = canEditTime && effectiveControlsVisible,
                             onTimeClick = { showTimePicker = true }
                         )
                     }
                 }
 
-                // Minimal 4-button dock (with long-press tooltips & accident-proof reset)
-                ControlDock(
-                    status = state.status,
-                    isAlarmRinging = state.isAlarmRinging,
-                    keepScreenOn = state.keepScreenOn,
-                    isDarkMode = state.isDarkMode,
-                    onTogglePlayPause = onTogglePlayPause,
-                    onReset = onReset,
-                    onOpenTimePicker = { showTimePicker = true },
-                    onToggleKeepScreenOn = onToggleKeepScreenOn,
-                    onToggleTheme = onToggleTheme
-                )
-
-                Spacer(modifier = Modifier.height(8.dp))
+                // Bottom 4-button dock (auto-hides on empty-space tap)
+                AnimatedVisibility(
+                    visible = effectiveControlsVisible,
+                    enter = fadeIn(tween(180)) + slideInVertically { it / 2 },
+                    exit = fadeOut(tween(180)) + slideOutVertically { it / 2 }
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        ControlDock(
+                            status = state.status,
+                            isAlarmRinging = state.isAlarmRinging,
+                            keepScreenOn = state.keepScreenOn,
+                            isDarkMode = state.isDarkMode,
+                            onTogglePlayPause = onTogglePlayPause,
+                            onReset = onReset,
+                            onOpenTimePicker = { showTimePicker = true },
+                            onToggleKeepScreenOn = onToggleKeepScreenOn,
+                            onToggleTheme = onToggleTheme
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                    }
+                }
             }
         }
     }
