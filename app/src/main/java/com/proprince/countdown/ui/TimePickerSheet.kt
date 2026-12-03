@@ -53,7 +53,8 @@ fun TimePickerSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val initialParts = remember(currentDurationMillis) { formatTimeParts(currentDurationMillis) }
 
-    var minutes by remember { mutableIntStateOf((initialParts.hours * 60 + initialParts.minutes).coerceIn(0, 180)) }
+    var hours by remember { mutableIntStateOf(initialParts.hours.coerceIn(0, 23)) }
+    var minutes by remember { mutableIntStateOf(initialParts.minutes.coerceIn(0, 59)) }
     var seconds by remember { mutableIntStateOf(initialParts.seconds.coerceIn(0, 59)) }
 
     ModalBottomSheet(
@@ -77,7 +78,7 @@ fun TimePickerSheet(
 
             Spacer(modifier = Modifier.height(18.dp))
 
-            // Quick presets for 1-tap selection
+            // Quick presets for 1-tap selection (1m up to 1h)
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -110,21 +111,35 @@ fun TimePickerSheet(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // Scrollable snapping dial wheels for Minutes & Seconds
+            // Scrollable snapping dial wheels: Hours : Minutes : Seconds
             Row(
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 ScrollWheelPicker(
+                    label = "Hours",
+                    maxValue = 23,
+                    initialValue = hours,
+                    onValueChanged = { hours = it }
+                )
+
+                Text(
+                    text = ":",
+                    style = MaterialTheme.typography.displayLarge.copy(fontSize = 30.sp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 20.dp)
+                )
+
+                ScrollWheelPicker(
                     label = "Minutes",
-                    maxValue = 180,
+                    maxValue = 59,
                     initialValue = minutes,
                     onValueChanged = { minutes = it }
                 )
 
                 Text(
                     text = ":",
-                    style = MaterialTheme.typography.displayLarge.copy(fontSize = 36.sp),
+                    style = MaterialTheme.typography.displayLarge.copy(fontSize = 30.sp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 20.dp)
                 )
@@ -139,7 +154,7 @@ fun TimePickerSheet(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            val totalMs = ((minutes * 60L) + seconds) * 1000L
+            val totalMs = ((hours * 3600L) + (minutes * 60L) + seconds) * 1000L
             Button(
                 onClick = {
                     if (totalMs > 0L) {
@@ -199,18 +214,17 @@ private fun ScrollWheelPicker(
 
         Box(
             modifier = Modifier
-                .width(104.dp)
+                .width(82.dp)
                 .height(itemHeight * 3)
                 .clip(RoundedCornerShape(20.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)),
             contentAlignment = Alignment.Center
         ) {
-            // Center highlight band
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(itemHeight)
-                    .padding(horizontal = 8.dp)
+                    .padding(horizontal = 6.dp)
                     .clip(RoundedCornerShape(14.dp))
                     .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
                     .border(
@@ -238,7 +252,7 @@ private fun ScrollWheelPicker(
                         Text(
                             text = "%02d".format(value),
                             style = MaterialTheme.typography.headlineMedium.copy(
-                                fontSize = if (isSelected) 28.sp else 20.sp,
+                                fontSize = if (isSelected) 26.sp else 18.sp,
                                 fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
                             ),
                             color = if (isSelected) {

@@ -55,17 +55,18 @@ fun FlipClockFace(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
+        val hasHours = parts.hours > 0
         Row(
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (hasHours) 8.dp else 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (parts.hours > 0) {
-                FlipCard(value = "%02d".format(parts.hours), label = "HRS")
-                FlipColon()
+            if (hasHours) {
+                FlipCard(value = "%02d".format(parts.hours), label = "HRS", compact = true)
+                FlipColon(compact = true)
             }
-            FlipCard(value = "%02d".format(parts.minutes), label = "MIN")
-            FlipColon()
-            FlipCard(value = "%02d".format(parts.seconds), label = "SEC")
+            FlipCard(value = "%02d".format(parts.minutes), label = "MIN", compact = hasHours)
+            FlipColon(compact = hasHours)
+            FlipCard(value = "%02d".format(parts.seconds), label = "SEC", compact = hasHours)
         }
 
         if (canEditTime) {
@@ -80,12 +81,12 @@ fun FlipClockFace(
 }
 
 @Composable
-private fun FlipCard(value: String, label: String) {
+private fun FlipCard(value: String, label: String, compact: Boolean = false) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
             modifier = Modifier
-                .width(104.dp)
-                .height(128.dp)
+                .width(if (compact) 82.dp else 104.dp)
+                .height(if (compact) 108.dp else 128.dp)
                 .clip(RoundedCornerShape(22.dp))
                 .background(MaterialTheme.colorScheme.surface)
                 .border(
@@ -108,7 +109,7 @@ private fun FlipCard(value: String, label: String) {
                 Text(
                     text = digit,
                     style = MaterialTheme.typography.displayLarge.copy(
-                        fontSize = 58.sp,
+                        fontSize = if (compact) 46.sp else 58.sp,
                         fontWeight = FontWeight.Medium
                     ),
                     color = MaterialTheme.colorScheme.onSurface
@@ -133,10 +134,10 @@ private fun FlipCard(value: String, label: String) {
 }
 
 @Composable
-private fun FlipColon() {
+private fun FlipColon(compact: Boolean = false) {
     Text(
         text = ":",
-        style = MaterialTheme.typography.displayLarge.copy(fontSize = 44.sp),
+        style = MaterialTheme.typography.displayLarge.copy(fontSize = if (compact) 34.sp else 44.sp),
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(bottom = 26.dp)
     )
