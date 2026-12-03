@@ -22,11 +22,10 @@ data class TimerPreset(
 val DEFAULT_PRESETS = listOf(
     TimerPreset("1m", 60_000L),
     TimerPreset("5m", 5 * 60_000L),
-    TimerPreset("10m", 10 * 60_000L),
     TimerPreset("15m", 15 * 60_000L),
-    TimerPreset("25m", 25 * 60_000L),
-    TimerPreset("45m", 45 * 60_000L),
+    TimerPreset("30m", 30 * 60_000L),
     TimerPreset("1h", 60 * 60_000L),
+    TimerPreset("2h", 2 * 60 * 60_000L),
 )
 
 data class TimerUiState(

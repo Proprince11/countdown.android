@@ -33,6 +33,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.proprince.countdown.model.DEFAULT_PRESETS
 import com.proprince.countdown.model.formatTimeParts
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -57,6 +59,8 @@ fun TimePickerSheet(
     var minutes by remember { mutableIntStateOf(initialParts.minutes.coerceIn(0, 59)) }
     var seconds by remember { mutableIntStateOf(initialParts.seconds.coerceIn(0, 59)) }
 
+    val totalMs = ((hours * 3600L) + (minutes * 60L) + seconds) * 1000L
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
@@ -66,7 +70,7 @@ fun TimePickerSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp)
+                .padding(horizontal = 20.dp)
                 .padding(bottom = 32.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -76,76 +80,79 @@ fun TimePickerSheet(
                 color = MaterialTheme.colorScheme.onSurface
             )
 
-            Spacer(modifier = Modifier.height(18.dp))
+            Spacer(modifier = Modifier.height(4.dp))
 
-            // Quick presets for 1-tap selection (1m up to 1h)
+            Text(
+                text = "%02d:%02d:%02d".format(hours, minutes, seconds),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.primary
+            )
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // Quick presets (including 1h & 2h)
             FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 DEFAULT_PRESETS.forEach { preset ->
+                    val isSelected = currentDurationMillis == preset.durationMillis
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(20.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                            .background(
+                                if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
+                                else MaterialTheme.colorScheme.surfaceVariant
+                            )
                             .border(
                                 1.dp,
-                                MaterialTheme.colorScheme.outline,
+                                if (isSelected) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.outline,
                                 RoundedCornerShape(20.dp)
                             )
                             .clickable {
                                 onSelectDuration(preset.durationMillis)
                                 onDismiss()
                             }
-                            .padding(horizontal = 16.dp, vertical = 10.dp)
+                            .padding(horizontal = 14.dp, vertical = 8.dp)
                     ) {
                         Text(
                             text = preset.label,
                             style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
                         )
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(22.dp))
 
-            // Scrollable snapping dial wheels: Hours : Minutes : Seconds
+            // 3-wheel Hours : Minutes : Seconds dial
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 ScrollWheelPicker(
-                    label = "Hours",
+                    label = "Hrs",
                     maxValue = 23,
                     initialValue = hours,
                     onValueChanged = { hours = it }
                 )
 
-                Text(
-                    text = ":",
-                    style = MaterialTheme.typography.displayLarge.copy(fontSize = 30.sp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 20.dp)
-                )
+                DialColon()
 
                 ScrollWheelPicker(
-                    label = "Minutes",
+                    label = "Min",
                     maxValue = 59,
                     initialValue = minutes,
                     onValueChanged = { minutes = it }
                 )
 
-                Text(
-                    text = ":",
-                    style = MaterialTheme.typography.displayLarge.copy(fontSize = 30.sp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 20.dp)
-                )
+                DialColon()
 
                 ScrollWheelPicker(
-                    label = "Seconds",
+                    label = "Sec",
                     maxValue = 59,
                     initialValue = seconds,
                     onValueChanged = { seconds = it }
@@ -154,7 +161,6 @@ fun TimePickerSheet(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            val totalMs = ((hours * 3600L) + (minutes * 60L) + seconds) * 1000L
             Button(
                 onClick = {
                     if (totalMs > 0L) {
@@ -180,6 +186,16 @@ fun TimePickerSheet(
     }
 }
 
+@Composable
+private fun DialColon() {
+    Text(
+        text = ":",
+        style = MaterialTheme.typography.headlineMedium.copy(fontSize = 28.sp),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 20.dp)
+    )
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ScrollWheelPicker(
@@ -191,6 +207,7 @@ private fun ScrollWheelPicker(
     val itemHeight = 46.dp
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = initialValue)
     val flingBehavior = rememberSnapFlingBehavior(lazyListState = listState)
+    val scope = rememberCoroutineScope()
 
     val centeredIndex by remember {
         derivedStateOf {
@@ -214,10 +231,10 @@ private fun ScrollWheelPicker(
 
         Box(
             modifier = Modifier
-                .width(82.dp)
+                .width(84.dp)
                 .height(itemHeight * 3)
                 .clip(RoundedCornerShape(20.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)),
+                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)),
             contentAlignment = Alignment.Center
         ) {
             Box(
@@ -246,7 +263,12 @@ private fun ScrollWheelPicker(
                     Box(
                         modifier = Modifier
                             .height(itemHeight)
-                            .fillMaxWidth(),
+                            .fillMaxWidth()
+                            .clickable {
+                                scope.launch {
+                                    listState.animateScrollToItem(value)
+                                }
+                            },
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
